@@ -19,12 +19,29 @@ public class UserService {
 
     public UserResponse register(RegisterRequest request) {
 
-        if(userRepository.existsByEmail(request.getEmail())) throw new RuntimeException("Email already exists");
+        if(userRepository.existsByEmail(request.getEmail())){
+
+            User existingUser = userRepository.findByEmail(request.getEmail());
+
+            UserResponse response = new UserResponse();
+
+            response.setId(existingUser.getId());
+            response.setEmail(existingUser.getEmail());
+            response.setKeycloakId(existingUser.getKeycloakId());
+            response.setPassword(existingUser.getPassword());
+            response.setFirstName(existingUser.getFirstName());
+            response.setLastName(existingUser.getLastName());
+            response.setCreatedAt(existingUser.getCreatedAt());
+            response.setUpdatedAt(existingUser.getUpdatedAt());
+
+            return response;
+        }
 
         User user = new User();
 
         user.setEmail(request.getEmail());
         user.setPassword(request.getPassword());
+        user.setKeycloakId(request.getKeycloakId());
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
 
@@ -34,6 +51,7 @@ public class UserService {
 
         response.setId(savedUser.getId());
         response.setEmail(savedUser.getEmail());
+        response.setKeycloakId(savedUser.getKeycloakId());
         response.setPassword(savedUser.getPassword());
         response.setFirstName(savedUser.getFirstName());
         response.setLastName(savedUser.getLastName());
@@ -86,7 +104,7 @@ public class UserService {
 
     public Boolean existByUserId(String userId) {
 
-        return userRepository.existsById(userId);
+        return userRepository.existsBykeycloakId(userId);
 
     }
 }

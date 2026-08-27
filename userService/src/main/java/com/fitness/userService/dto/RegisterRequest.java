@@ -12,7 +12,7 @@ public class RegisterRequest {
     @NotBlank(message = "Email is required")
     @Email(message = "Invalid email")
     private String email;
-
+    private String keycloakId;
     @NotBlank(message = "password is required")
     @Size(min = 6, message = "password must have atleast 6 characters")
     private String password;
