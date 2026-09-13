@@ -47,36 +47,48 @@ Keycloak (:8181) ◀── gateway validates JWTs
 
 - Java 21
 - Maven 3.8+
-- Running infrastructure: PostgreSQL, MongoDB, Kafka, Keycloak
+- Docker & Docker Compose (for containerized setup)
 - A Gemini API key from https://aistudio.google.com
 
 ## Getting Started
 
-### 1. Start Infrastructure
+### Option 1: Docker (Recommended)
 
-You need PostgreSQL, MongoDB, Kafka, and Keycloak running locally. Example with Docker (you provide your own `docker-compose.yml`):
-
-```bash
-# PostgreSQL on :5432 (database: fitness_user_db)
-# MongoDB on :27017 (databases: ActivityDB, aiRecommendationFitness)
-# Kafka on :9092
-# Keycloak on :8181 (realm: fitness-app)
-```
-
-### 2. Configure Environment Variables
-
-Create `.env` in the project root:
+1. Configure environment variables in `.env`:
 
 ```
 GEMINI_KEY=your_gemini_api_key
 GEMINI_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
 ```
 
-The aiService loads these via `java-dotenv` at startup.
+2. Start everything:
 
-### 3. Build
+```bash
+docker-compose up --build
+```
 
-aiService depends on activityService at compile time, so build activityService first:
+This starts all infrastructure (PostgreSQL, MongoDB, Kafka, Keycloak) and all 6 microservices.
+
+3. Wait for all services to be healthy, then access:
+
+- Gateway: http://localhost:8080
+- Eureka Dashboard: http://localhost:8761
+- Keycloak Admin: http://localhost:8181 (admin/admin)
+
+4. Create Keycloak client and user (see below).
+
+### Option 2: Local Development
+
+1. Start infrastructure (PostgreSQL, MongoDB, Kafka, Keycloak) on their default ports.
+
+2. Configure environment variables in `.env`:
+
+```
+GEMINI_KEY=your_gemini_api_key
+GEMINI_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
+```
+
+3. Build (aiService depends on activityService, so build activityService first):
 
 ```bash
 cd activityService && mvn clean install -DskipTests
@@ -87,9 +99,7 @@ cd ../configServer && mvn clean install -DskipTests
 cd ../eureka && mvn clean install -DskipTests
 ```
 
-### 4. Run (in order)
-
-Each in its own terminal:
+4. Run in order (each in its own terminal):
 
 ```bash
 cd eureka && mvn spring-boot:run
@@ -100,14 +110,22 @@ cd aiService && mvn spring-boot:run
 cd gateway && mvn spring-boot:run
 ```
 
-Verify at http://localhost:8761 — all services should appear.
+### Keycloak Setup
 
-### 5. Get a JWT Token
+1. Access Keycloak Admin at http://localhost:8181 (admin/admin)
+2. Create realm `fitness-app`
+3. Create client `oauth2-pkce-client` with:
+   - Valid redirect URIs: `http://localhost:8080/*`
+   - Web origins: `http://localhost:8080`
+   - Direct Access Grants: Enabled
+4. Create user `fitness` with password `fitness123`
+
+### Get a JWT Token
 
 ```bash
 curl -X POST http://localhost:8181/realms/fitness-app/protocol/openid-connect/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "client_id=fitness-app-client" \
+  -d "client_id=oauth2-pkce-client" \
   -d "username=fitness" \
   -d "password=fitness123" \
   -d "grant_type=password"
@@ -115,9 +133,33 @@ curl -X POST http://localhost:8181/realms/fitness-app/protocol/openid-connect/to
 
 Use the `access_token` as `Authorization: Bearer <token>` for all API calls.
 
-## API Examples
+## API Endpoints
 
 All requests go through the gateway (`http://localhost:8080`).
+
+### UserService
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/users/register` | Register a new user |
+| GET | `/api/users/getAllUsers` | Get all users |
+| GET | `/api/users/{userId}` | Get user profile |
+| GET | `/api/users/{userId}/validate` | Check if user exists |
+
+### ActivityService
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/activities` | Track a fitness activity |
+
+### AiService
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/recommendations/user/{userId}` | Get recommendations by user |
+| GET | `/api/recommendations/activity/{activityId}` | Get recommendation by activity |
+
+## API Examples
 
 **Register a user:**
 
@@ -151,14 +193,57 @@ curl http://localhost:8080/api/recommendations/activity/<activity-id> \
 
 ## Configuration
 
-All config lives in `configServer/src/main/resources/config/`. Services pull from Config Server at startup.
+All config lives in `configServer/src/main/resources/config/`. Services pull from Config Server at startup. The config server resolves environment variable placeholders (`${VAR:default}`) at startup - inside Docker containers, use Docker service names (e.g. `mongodb`, `kafka`) instead of `localhost`, since `localhost` inside a container refers to the container itself.
 
-| File | Key settings |
+### Environment Variables in docker-compose.yml
+
+The `docker-compose.yml` already sets the following environment variables for the configserver, activityservice, and aiservice:
+
+- `MONGODB_HOST: mongodb` - resolves MongoDB connection to the Docker service name
+- `KAFKA_HOST: kafka` - resolves Kafka bootstrap servers to the Docker service name
+
+If you need to override these for local development, set them in your `.env` file or Docker run parameters.
+
+| File | Key settings (with Docker env var resolution) |
 |---|---|
-| `user-service.yaml` | PostgreSQL datasource, JPA, Eureka, port 8081 |
-| `activity-service.yaml` | MongoDB, Kafka producer, topic `activity-events`, port 8082 |
-| `ai-service.yaml` | MongoDB, Kafka consumer (group `activity-processor-group`), Gemini API config, port 8083 |
-| `gateway-service.yaml` | Routes, Keycloak JWK URI, Eureka, port 8080 |
+| `user-service.yaml` | PostgreSQL (`${POSTGRES_HOST:postgres}`), JPA, Eureka, port 8081 |
+| `activity-service.yaml` | MongoDB (`${MONGODB_HOST:mongodb}`), Kafka (`${KAFKA_HOST:kafka}`), port 8082 |
+| `ai-service.yaml` | MongoDB (`${MONGODB_HOST:mongodb}`), Kafka (`${KAFKA_HOST:kafka}`), Gemini API config, port 8083 |
+| `gateway-service.yaml` | Routes, Keycloak JWK URI (`${KEYCLOAK_HOST:keycloak}`), Eureka, port 8080 |
+
+### Important: Config Server YAML Files
+
+The config server YAML files use `${VAR:default}` placeholders. When running inside Docker with the `docker-compose.yml` environment vars set, these resolve to:
+- `${MONGODB_HOST:localhost}` → `mongodb` (the Docker service name)
+- `${KAFKA_HOST:localhost}` → `kafka` (the Docker service name)
+
+If running outside Docker, keep `localhost` as the default.
+
+## Docker
+
+The project includes a complete `docker-compose.yml` with:
+
+- **Infrastructure:** PostgreSQL, MongoDB, Kafka, Zookeeper, Keycloak, Eureka, Config Server
+- **Application:** All 6 microservices with proper startup order and health checks
+- **Volumes:** Persistent data for PostgreSQL (`postgres_data`) and MongoDB (`mongodb_data`)
+
+```bash
+# Start everything in background
+docker-compose up -d --build
+
+# View logs
+docker-compose logs -f
+
+# Stop everything
+docker-compose down
+
+# Stop and clear data (removes volumes)
+docker-compose down -v
+```
+
+After starting, verify the config server is generating correct URLs:
+- Visit http://localhost:8888/activity-service.yaml → should show `mongodb://mongodb:27017/...`
+- Visit http://localhost:8888/ai-service.yaml → should show `mongodb://mongodb:27017/...`
 
 ## Tests
 
@@ -166,16 +251,21 @@ Each service has a single `contextLoads()` test. No unit or integration tests ye
 
 ## Known Issues
 
-- **Passwords stored in plaintext** — `userService` saves and returns raw passwords. No `PasswordEncoder` is used.
-- **`UserResponse` includes `password` field** — password is returned in API responses for register, getProfile, and getAllUsers.
-- **`RecommendationRepo.findAllById()`** queries on the `@Id` field, not `userId` — user recommendation lookup doesn't work correctly.
+- **Passwords stored in plaintext** — `userService` saves raw passwords. No `PasswordEncoder` is used.
 - **No `@RestControllerAdvice`** — unhandled exceptions return generic 500s.
-- **`Recommendations` model has no no-args constructor** — can cause MongoDB deserialization issues.
-- **DB credentials hardcoded** in config YAML files (e.g. `password: 1234` for PostgreSQL).
+- **DB credentials as defaults** in config YAML files (overridable via docker-compose environment vars).
+
+## Fixed Issues
+
+- ~~`UserResponse` includes `password` field~~ — Fixed with `@JsonIgnore`
+- ~~`RecommendationRepo.findAllById()` queries wrong field~~ — Fixed to `findByUserId()`
+- ~~`Recommendations` model missing no-args constructor~~ — Fixed with `@NoArgsConstructor`/`@AllArgsConstructor`
+- ~~Missing leading `/` in RecommendationController mapping~~ — Fixed
+- ~~`DotEnvConfig` crashes if `.env` missing~~ — Fixed with try-catch
+- ~~All `localhost` hardcoded in configs~~ — Fixed: docker-compose.yml sets `MONGODB_HOST: mongodb` and `KAFKA_HOST: kafka` for configserver, activityservice, and aiservice. Config YAML files use Docker service names directly for reliable resolution inside containers.
 
 ## Planned / Not Yet Implemented
 
-- Docker/Docker Compose setup for all services and infrastructure
 - Keycloak realm import file (`keycloak/realm.json`)
 - Role-based authorization per route
 - Password hashing (BCrypt)
@@ -186,7 +276,7 @@ Each service has a single `contextLoads()` test. No unit or integration tests ye
 
 ## Author
 
-Dinesh Shivaji Bodhapalle
+Dinesh Shivoji Bodhapalle
 
 - GitHub: https://github.com/so-called-dinesh
 - LinkedIn: https://www.linkedin.com/in/dineshbodhapalle
