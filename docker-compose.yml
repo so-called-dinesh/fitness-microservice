@@ -116,8 +116,6 @@ services:
   userservice:
     build: ./userService
     container_name: userService
-    ports:
-      - "8081:8081"
     depends_on:
       eureka:
         condition: service_healthy
@@ -134,8 +132,6 @@ services:
   activityservice:
     build: ./activityService
     container_name: activityService
-    ports:
-      - "8082:8082"
     depends_on:
       eureka:
         condition: service_healthy
@@ -158,8 +154,6 @@ services:
       context: .
       dockerfile: aiService/Dockerfile
     container_name: aiService
-    ports:
-      - "8083:8083"
     depends_on:
       eureka:
         condition: service_healthy
