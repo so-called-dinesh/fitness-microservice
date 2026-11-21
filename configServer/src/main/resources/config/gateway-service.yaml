@@ -31,11 +31,6 @@ spring:
               uri: lb://AI-SERVICE
               predicates:
                 - Path=/api/recommendations/**
-logging:
-  level:
-    org.springframework.cloud.gateway: TRACE
-    org.springframework.cloud.gateway.handler.RoutePredicateHandlerMapping: DEBUG
-    reactor.netty.http.client: DEBUG
 
 server:
   port: 8080

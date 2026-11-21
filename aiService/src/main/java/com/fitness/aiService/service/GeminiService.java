@@ -1,6 +1,6 @@
 package com.fitness.aiService.service;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.fitness.aiService.config.GeminiProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -10,15 +10,11 @@ import java.util.Map;
 public class GeminiService {
 
     private final WebClient webClient;
+    private final GeminiProperties geminiProperties;
 
-    @Value("${GEMINI_URL}")
-    private String geminiApiUrl;
-
-    @Value("${GEMINI_KEY}")
-    private String geminiApiKey;
-
-    public GeminiService(WebClient.Builder webClientBuilder){
+    public GeminiService(WebClient.Builder webClientBuilder, GeminiProperties geminiProperties){
         this.webClient = webClientBuilder.build();
+        this.geminiProperties = geminiProperties;
     }
 
     public String getRecommendations(String prompt){
@@ -31,9 +27,9 @@ public class GeminiService {
         );
 
         String response = webClient.post()
-                .uri(geminiApiUrl)
+                .uri(geminiProperties.getUrl())
                 .header("Content-Type", "application/json")
-                .header("X-goog-api-key", geminiApiKey)
+                .header("X-goog-api-key", geminiProperties.getKey())
                 .bodyValue(requestBody)
                 .retrieve()
                 .bodyToMono(String.class)

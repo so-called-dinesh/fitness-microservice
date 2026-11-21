@@ -1,9 +1,9 @@
 spring:
   mongodb:
-    uri: mongodb://mongodb:27017/ActivityDB
+    uri: mongodb://${MONGODB_HOST:localhost}:27017/ActivityDB
     database: ActivityDB
   kafka:
-    bootstrap-servers: kafka:9092
+    bootstrap-servers: ${KAFKA_HOST:localhost}:9092
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer

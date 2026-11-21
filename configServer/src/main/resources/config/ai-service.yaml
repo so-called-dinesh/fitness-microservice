@@ -1,9 +1,9 @@
 spring:
   mongodb:
-    uri: mongodb://mongodb:27017/aiRecommendationFitness
+    uri: mongodb://${MONGODB_HOST:localhost}:27017/aiRecommendationFitness
     database: aiRecommendationFitness
   kafka:
-    bootstrap-servers: kafka:9092
+    bootstrap-servers: ${KAFKA_HOST:localhost}:9092
     consumer:
       group-id: activity-processor-group
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -11,7 +11,7 @@ spring:
       properties:
         spring.json.use.type.headers: false
         spring.json.value.default.type: com.fitness.aiService.model.Activity
-        spring.json.trusted.packages: "*"
+        spring.json.trusted.packages: "com.fitness.*"
 kafka:
   topic:
     name: activity-events
@@ -28,8 +28,8 @@ eureka:
 
 gemini:
   api:
-    url: ${GEMINI_URL}
-    key: ${GEMINI_KEY}
+    url: ${GEMINI_URL:}
+    key: ${GEMINI_KEY:}
 
 server:
   port: 8083
