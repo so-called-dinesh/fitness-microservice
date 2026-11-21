@@ -1,7 +1,9 @@
 package com.fitness.aiService.model;
 
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
@@ -13,6 +15,8 @@ import java.util.List;
 @Data
 @Document(collection = "recommendations")
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class Recommendations {
 
     @Id

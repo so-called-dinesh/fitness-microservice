@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/fitness_user_db
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:5432/fitness_user_db
     username: postgres
-    password: 1234
+    password: ${POSTGRES_PASSWORD:1234}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -17,12 +17,12 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: http://${EUREKA_HOST:localhost}:8761/eureka/
     register-with-eureka: true
     fetch-registry: true
   instance:
     prefer-ip-address: true
-    hostname: 127.0.0.1
+    hostname: ${EUREKA_HOST:localhost}
 
 logging:
   level:

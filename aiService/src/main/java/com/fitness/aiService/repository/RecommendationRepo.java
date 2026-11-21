@@ -11,7 +11,7 @@ import java.util.Optional;
 @Repository
 public interface RecommendationRepo extends MongoRepository<Recommendations, String> {
 
-    @Nullable List<Recommendations> findAllById(String userId);
+    List<Recommendations> findByUserId(String userId);
 
     @Nullable
     Optional <Recommendations> findByActivityId(String activityId);

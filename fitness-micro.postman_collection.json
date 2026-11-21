@@ -1,0 +1,315 @@
+{
+  "info": {
+    "_postman_id": "88b4d1d6-14c4-4aca-b79e-43f2542393ae",
+    "name": "Fitness Microservices",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "51755826",
+    "description": "Complete API collection for the Fitness Microservices project.\n\nAll requests go through the Gateway (port 8080) which requires a valid Keycloak JWT.\n\nFlow: Register user -> Track activity -> Wait for async AI processing -> Get recommendations.\n\n**Before testing:** Complete Keycloak setup (realm `fitness-app`, client `oauth2-pkce-client`, user `fitness`/`fitness123`). Use 'Get JWT Token' first to obtain a Bearer token."
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication endpoints and JWT token retrieval.",
+      "item": [
+        {
+          "name": "Get JWT Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "oauth2-pkce-client", "type": "text" },
+                { "key": "username", "value": "fitness", "type": "text" },
+                { "key": "password", "value": "fitness123", "type": "text" },
+                { "key": "grant_type", "value": "password", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8181/realms/fitness-app/protocol/openid-connect/token",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8181",
+              "path": ["realms", "fitness-app", "protocol", "openid-connect", "token"]
+            },
+            "description": "Obtain a JWT access token from Keycloak using Resource Owner Password Credentials grant.\n\nRun this first and copy the `access_token` from the response. Use it as `Authorization: Bearer <token>` in all subsequent requests, or configure the collection-level OAuth2 auth."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "userService",
+      "description": "User management endpoints (JPA + PostgreSQL). Endpoints: register, get profile, list all, validate existence.",
+      "item": [
+        {
+          "name": "Register User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "// Save keycloakId as userId (used by gateway's X-User-ID header for activities and recommendations)",
+                  "if (jsonData.keycloakId) {",
+                  "    pm.collectionVariables.set('userId', jsonData.keycloakId);",
+                  "    console.log('Saved userId (keycloakId):', jsonData.keycloakId);",
+                  "} else if (jsonData.id) {",
+                  "    pm.collectionVariables.set('userId', jsonData.id);",
+                  "    console.log('Saved userId (DB id):', jsonData.id);",
+                  "}",
+                  "",
+                  "// Also save the DB id for reference",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('dbUserId', jsonData.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"secret123\",\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/users/register",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "users", "register"]
+            },
+            "description": "Register a new user. Through the gateway, KeycloakUserSyncFilter automatically syncs the JWT's keycloakId to the user profile.\n\nThe test script saves `keycloakId` as the `userId` collection variable (falls back to DB `id` if keycloakId is null). This variable is used by Track Activity and Get Recommendations."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/users/{{userId}}",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "users", "{{userId}}"]
+            },
+            "description": "Get a user's profile by their ID (keycloakId or DB id)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/users/getAllUsers",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "users", "getAllUsers"]
+            },
+            "description": "Retrieve all registered users."
+          },
+          "response": []
+        },
+        {
+          "name": "Validate User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/users/{{userId}}/validate",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "users", "{{userId}}", "validate"]
+            },
+            "description": "Check if a user exists. Returns `true` or `false`. Validates against both the DB primary key and keycloakId."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "activityService",
+      "description": "Activity tracking endpoints (MongoDB + Kafka). Activities are validated, saved, and published to Kafka for AI processing.",
+      "item": [
+        {
+          "name": "Track Activity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('activityId', jsonData.id);",
+                  "    console.log('Saved activityId:', jsonData.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"type\": \"RUNNING\",\n  \"duration\": 45,\n  \"caloriesBurned\": 350,\n  \"startTime\": \"2026-09-08T07:00:00\",\n  \"additionalMetrics\": {\n    \"distanceKm\": 6.5,\n    \"heartRate\": 145\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/activities",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "activities"]
+            },
+            "description": "Track a fitness activity. Through the gateway, the X-User-ID header (set from the JWT's keycloak sub) overrides the body userId.\n\nThe activity is saved to MongoDB and published to Kafka topic `activity-events` for async AI processing by aiService.\n\nWait 5-10 seconds after this request before querying recommendations.\n\n`type` values: RUNNING, WALKING, CYCLING, SWIMMING, WEIGHT_TRAINING, YOGA, HIIT, CARDIO, STRECHING, SPORTS, ZUMBA, OTHER\n\n`startTime` format: ISO 8601 (e.g. `2026-09-08T07:00:00`)\n\n`additionalMetrics` is optional — add any extra data (distance, heart rate, etc.)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "aiService",
+      "description": "AI recommendation endpoints (MongoDB + Gemini API). Recommendations are generated asynchronously by aiService consuming Kafka events.",
+      "item": [
+        {
+          "name": "Get Recommendations by User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/recommendations/user/{{userId}}",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "recommendations", "user", "{{userId}}"]
+            },
+            "description": "Get all AI-generated workout recommendations for a user.\n\nReturns an array of recommendation objects containing: recommendation text, improvements, suggestions, safety tips, and activity type.\n\nWait 5-10 seconds after Track Activity for the AI to process the Kafka event via Gemini."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Recommendation by Activity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/recommendations/activity/{{activityId}}",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "recommendations", "activity", "{{activityId}}"]
+            },
+            "description": "Get the AI-generated recommendation for a specific activity.\n\nUses the `activityId` saved by the Track Activity test script."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "tokenName",
+        "value": "Authorization",
+        "type": "string"
+      },
+      {
+        "key": "tokenLocation",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "oauth2-pkce-client",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "http://127.0.0.1:8181/realms/fitness-app/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "http://127.0.0.1:8181/realms/fitness-app/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "http://localhost:8080/",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid profile email",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string",
+      "description": "Set automatically by Register User. Stores keycloakId (preferred) or DB id. Used by all activity and recommendation requests."
+    },
+    {
+      "key": "activityId",
+      "value": "",
+      "type": "string",
+      "description": "Set automatically by Track Activity. Used by Get Recommendation by Activity."
+    },
+    {
+      "key": "dbUserId",
+      "value": "",
+      "type": "string",
+      "description": "Set automatically by Register User. Stores the PostgreSQL DB primary key."
+    }
+  ]
+}

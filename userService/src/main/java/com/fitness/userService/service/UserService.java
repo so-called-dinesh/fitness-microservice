@@ -23,6 +23,11 @@ public class UserService {
 
             User existingUser = userRepository.findByEmail(request.getEmail());
 
+            if (request.getKeycloakId() != null && existingUser.getKeycloakId() == null) {
+                existingUser.setKeycloakId(request.getKeycloakId());
+                userRepository.save(existingUser);
+            }
+
             UserResponse response = new UserResponse();
 
             response.setId(existingUser.getId());
@@ -71,6 +76,7 @@ public class UserService {
 
         response.setId(user.getId());
         response.setEmail(user.getEmail());
+        response.setKeycloakId(user.getKeycloakId());
         response.setPassword(user.getPassword());
         response.setFirstName(user.getFirstName());
         response.setLastName(user.getLastName());
@@ -90,6 +96,7 @@ public class UserService {
 
             response.setId(user.getId());
             response.setEmail(user.getEmail());
+            response.setKeycloakId(user.getKeycloakId());
             response.setPassword(user.getPassword());
             response.setFirstName(user.getFirstName());
             response.setLastName(user.getLastName());
@@ -104,7 +111,8 @@ public class UserService {
 
     public Boolean existByUserId(String userId) {
 
-        return userRepository.existsBykeycloakId(userId);
+        return userRepository.existsBykeycloakId(userId)
+                || userRepository.existsById(userId);
 
     }
 }

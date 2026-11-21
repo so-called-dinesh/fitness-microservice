@@ -1,10 +1,9 @@
 spring:
-  data:
-    mongodb:
-      uri: mongodb://localhost:27017/microFitness/aiRecommendationFitness
-      database: aiRecommendationFitness
+  mongodb:
+    uri: mongodb://mongodb:27017/aiRecommendationFitness
+    database: aiRecommendationFitness
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: kafka:9092
     consumer:
       group-id: activity-processor-group
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -20,12 +19,12 @@ kafka:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: http://${EUREKA_HOST:localhost}:8761/eureka/
     register-with-eureka: true
     fetch-registry: true
   instance:
     prefer-ip-address: true
-    hostname: 127.0.0.1
+    hostname: ${EUREKA_HOST:localhost}
 
 gemini:
   api:

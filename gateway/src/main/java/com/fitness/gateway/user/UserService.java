@@ -1,16 +1,16 @@
 package com.fitness.gateway.user;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
-import static reactor.netty.http.HttpConnectionLiveness.log;
-
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class UserService {
 
     private final WebClient userServiceWebClient;

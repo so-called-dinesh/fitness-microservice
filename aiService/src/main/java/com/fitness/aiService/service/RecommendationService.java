@@ -15,7 +15,7 @@ public class RecommendationService {
     private final RecommendationRepo recommendationRepo;
 
     public @Nullable List<Recommendations> getUserRecommendation(String userId) {
-        return recommendationRepo.findAllById(userId);
+        return recommendationRepo.findByUserId(userId);
     }
 
     public Recommendations getActivityRecommendation(String activityId) {
