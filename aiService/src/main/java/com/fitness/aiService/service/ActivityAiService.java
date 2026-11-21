@@ -67,7 +67,7 @@ public class ActivityAiService {
                     .build();
 
         }catch (Exception e){
-            e.printStackTrace();
+            log.error("Failed to process AI response, using default recommendation", e);
             return createDefaultRecommendation(activity);
         }
     }
@@ -78,11 +78,11 @@ public class ActivityAiService {
                 .userId(activity.getUserId())
                 .type(activity.getType().toString())
                 .recommendation("Unable to generate detailed analysis")
-                .improvements(Collections.singletonList("Continue with you current routine."))
+                .improvements(Collections.singletonList("Continue with your current routine."))
                 .suggestions(Collections.singletonList("Consider consulting a fitness coach."))
                 .safety(Arrays.asList(
-                        "Always warm-up before you workout",
-                        "Stay Hydrated",
+                        "Always warm up before your workout",
+                        "Stay hydrated",
                         "Listen to your body."
                 ))
                 .createdAt(LocalDateTime.now())
@@ -106,7 +106,7 @@ public class ActivityAiService {
             suggestionsNode.forEach(suggestion -> {
                 String workout = suggestion.path("workout").asText();
                 String description = suggestion.path("description").asText();
-                suggestions.add(String.format("%S: %S", workout, description));
+                suggestions.add(String.format("%s: %s", workout, description));
             });
         }
         return suggestions.isEmpty() ?
@@ -121,7 +121,7 @@ public class ActivityAiService {
             improvementsNode.forEach(improvement -> {
                 String area = improvement.path("area").asText();
                 String details = improvement.path("recommendation").asText();
-                improvements.add(String.format("%S: %S", area, details));
+                improvements.add(String.format("%s: %s", area, details));
             });
         }
         return improvements.isEmpty() ?

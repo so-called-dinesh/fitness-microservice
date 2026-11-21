@@ -1,5 +1,7 @@
 package com.fitness.activityService.model;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
 public enum ActivityType {
     RUNNING,
     WALKING,
@@ -9,7 +11,8 @@ public enum ActivityType {
     YOGA,
     HIIT,
     CARDIO,
-    STRECHING,
+    @JsonAlias("STRECHING")
+    STRETCHING,
     SPORTS,
     ZUMBA,
     OTHER

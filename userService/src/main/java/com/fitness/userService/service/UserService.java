@@ -2,6 +2,7 @@ package com.fitness.userService.service;
 
 import com.fitness.userService.dto.RegisterRequest;
 import com.fitness.userService.dto.UserResponse;
+import com.fitness.userService.exception.UserNotFoundException;
 import com.fitness.userService.models.User;
 import com.fitness.userService.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -44,14 +45,14 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserResponse getUserProfile(String userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found: " + userId));
+                .orElseThrow(() -> new UserNotFoundException(userId));
         return mapToResponse(user);
     }
 
     @Transactional(readOnly = true)
     public UserResponse getUserProfileByKeycloakId(String keycloakId) {
         User user = userRepository.findByKeycloakId(keycloakId)
-                .orElseThrow(() -> new RuntimeException("User not found: " + keycloakId));
+                .orElseThrow(() -> new UserNotFoundException(keycloakId));
         return mapToResponse(user);
     }
 

@@ -11,16 +11,16 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 @RequiredArgsConstructor
-public class ActivityMessageListner {
+public class ActivityMessageListener {
 
     private final ActivityAiService activityAiService;
     private final RecommendationRepo recommendationRepo;
 
-    @KafkaListener(topics = "${kafka.topic.name}", groupId = "activity-processor-group" )
-    public void processActivity(Activity activity){
+    @KafkaListener(topics = "${kafka.topic.name}", groupId = "${spring.kafka.consumer.group-id}")
+    public void processActivity(Activity activity) {
         log.info("Received activity for processing {}", activity.getUserId());
         Recommendations recommendations = activityAiService.generateRecommendation(activity);
-        log.info("AI RESPONSE AFTER PROCESSING: " + recommendations);
+        log.info("AI response after processing: {}", recommendations);
         recommendationRepo.save(recommendations);
     }
 }

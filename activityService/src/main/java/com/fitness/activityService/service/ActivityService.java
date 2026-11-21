@@ -2,15 +2,18 @@ package com.fitness.activityService.service;
 
 import com.fitness.activityService.dto.ActivityRequest;
 import com.fitness.activityService.dto.ActivityResponse;
+import com.fitness.activityService.exception.InvalidUserException;
 import com.fitness.activityService.model.Activity;
 import com.fitness.activityService.repository.ActivityRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ActivityService {
 
     private final ActivityRepository activityRepository;
@@ -24,8 +27,8 @@ public class ActivityService {
 
         boolean isValidUser = userValidationService.validateUser(request.getUserId());
 
-        if(!isValidUser) {
-            throw new RuntimeException("Invalid UserId : " + request.getUserId());
+        if (!isValidUser) {
+            throw new InvalidUserException(request.getUserId());
         }
 
         Activity activity = Activity.builder()
@@ -39,15 +42,13 @@ public class ActivityService {
 
         Activity savedActivity = activityRepository.save(activity);
 
-        try{
+        try {
             kafkaTemplate.send(topicName, savedActivity.getUserId(), savedActivity);
         } catch (Exception e) {
-           e.printStackTrace();
+            log.error("Failed to publish activity {} to Kafka", savedActivity.getId(), e);
         }
 
         return mapToResponse(savedActivity);
-
-
     }
 
     private ActivityResponse mapToResponse(Activity activity) {
