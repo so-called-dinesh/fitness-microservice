@@ -6,6 +6,7 @@ import com.fitness.userService.models.User;
 import com.fitness.userService.repository.UserRepository;
 import lombok.AllArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public UserResponse register(RegisterRequest request) {
 
@@ -33,7 +35,6 @@ public class UserService {
             response.setId(existingUser.getId());
             response.setEmail(existingUser.getEmail());
             response.setKeycloakId(existingUser.getKeycloakId());
-            response.setPassword(existingUser.getPassword());
             response.setFirstName(existingUser.getFirstName());
             response.setLastName(existingUser.getLastName());
             response.setCreatedAt(existingUser.getCreatedAt());
@@ -45,7 +46,7 @@ public class UserService {
         User user = new User();
 
         user.setEmail(request.getEmail());
-        user.setPassword(request.getPassword());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setKeycloakId(request.getKeycloakId());
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
@@ -57,7 +58,6 @@ public class UserService {
         response.setId(savedUser.getId());
         response.setEmail(savedUser.getEmail());
         response.setKeycloakId(savedUser.getKeycloakId());
-        response.setPassword(savedUser.getPassword());
         response.setFirstName(savedUser.getFirstName());
         response.setLastName(savedUser.getLastName());
         response.setCreatedAt(savedUser.getCreatedAt());
@@ -77,7 +77,6 @@ public class UserService {
         response.setId(user.getId());
         response.setEmail(user.getEmail());
         response.setKeycloakId(user.getKeycloakId());
-        response.setPassword(user.getPassword());
         response.setFirstName(user.getFirstName());
         response.setLastName(user.getLastName());
         response.setCreatedAt(user.getCreatedAt());
@@ -97,7 +96,6 @@ public class UserService {
             response.setId(user.getId());
             response.setEmail(user.getEmail());
             response.setKeycloakId(user.getKeycloakId());
-            response.setPassword(user.getPassword());
             response.setFirstName(user.getFirstName());
             response.setLastName(user.getLastName());
             response.setCreatedAt(user.getCreatedAt());

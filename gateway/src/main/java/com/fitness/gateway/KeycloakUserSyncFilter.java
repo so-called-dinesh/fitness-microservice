@@ -14,6 +14,7 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 import java.text.ParseException;
+import java.util.UUID;
 
 @Component
 @Slf4j
@@ -70,7 +71,7 @@ public class KeycloakUserSyncFilter implements WebFilter {
             request.setKeycloakId(claims.getStringClaim("sub"));
             request.setFirstName(claims.getStringClaim("given_name"));
             request.setLastName(claims.getStringClaim("family_name"));
-            request.setPassword("dummy@123123");
+            request.setPassword(UUID.randomUUID().toString());
 
             return request;
         } catch (ParseException e) {
