@@ -1,6 +1,7 @@
 package com.fitness.activityService.model;
 
 
+import com.fitness.contracts.ActivityType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

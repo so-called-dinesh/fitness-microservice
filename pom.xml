@@ -22,6 +22,7 @@
     <modules>
         <module>eureka</module>
         <module>configServer</module>
+        <module>common-contracts</module>
         <module>gateway</module>
         <module>userService</module>
         <module>activityService</module>

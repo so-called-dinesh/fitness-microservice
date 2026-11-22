@@ -83,7 +83,12 @@ services:
   # DISCOVERY & CONFIG (need infra healthy first)
   # ============================================
   eureka:
-    build: ./eureka
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: eureka
+        PORT: 8761
     container_name: eureka
     ports:
       - "8761:8761"
@@ -94,7 +99,12 @@ services:
       retries: 10
 
   configserver:
-    build: ./configServer
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: configServer
+        PORT: 8888
     container_name: configServer
     ports:
       - "8888:8888"
@@ -114,7 +124,12 @@ services:
   # APPLICATION SERVICES (need discovery + config + their own data store)
   # ============================================
   userservice:
-    build: ./userService
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: userService
+        PORT: 8081
     container_name: userService
     depends_on:
       eureka:
@@ -130,7 +145,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-1234}
 
   activityservice:
-    build: ./activityService
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: activityService
+        PORT: 8082
     container_name: activityService
     depends_on:
       eureka:
@@ -152,7 +172,10 @@ services:
   aiservice:
     build:
       context: .
-      dockerfile: aiService/Dockerfile
+      dockerfile: Dockerfile
+      args:
+        MODULE: aiService
+        PORT: 8083
     container_name: aiService
     depends_on:
       eureka:
@@ -177,7 +200,12 @@ services:
   # EDGE (starts last — needs every downstream service up)
   # ============================================
   gateway:
-    build: ./gateway
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: gateway
+        PORT: 8080
     container_name: gateway
     ports:
       - "8080:8080"

@@ -16,7 +16,7 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.use.type.headers: false
-        spring.json.value.default.type: com.fitness.aiService.model.Activity
+        spring.json.value.default.type: com.fitness.contracts.ActivityEvent
         spring.json.trusted.packages: "com.fitness.*"
 
 kafka:

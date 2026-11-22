@@ -1,6 +1,6 @@
 package com.fitness.activityService.dto;
 
-import com.fitness.activityService.model.ActivityType;
+import com.fitness.contracts.ActivityType;
 import lombok.Data;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;

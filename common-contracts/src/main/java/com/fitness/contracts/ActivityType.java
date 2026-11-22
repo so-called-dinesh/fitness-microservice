@@ -1,4 +1,4 @@
-package com.fitness.aiService.model;
+package com.fitness.contracts;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 

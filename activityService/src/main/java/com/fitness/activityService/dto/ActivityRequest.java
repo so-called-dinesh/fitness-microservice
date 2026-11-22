@@ -1,6 +1,6 @@
 package com.fitness.activityService.dto;
 
-import com.fitness.activityService.model.ActivityType;
+import com.fitness.contracts.ActivityType;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;

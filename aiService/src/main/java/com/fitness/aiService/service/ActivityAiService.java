@@ -2,7 +2,7 @@ package com.fitness.aiService.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fitness.aiService.model.Activity;
+import com.fitness.contracts.ActivityEvent;
 import com.fitness.aiService.model.Recommendations;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,14 +21,14 @@ public class ActivityAiService {
 
     private final GeminiService geminiService;
 
-    public Recommendations generateRecommendation(Activity activity){
+    public Recommendations generateRecommendation(ActivityEvent activity){
         String prompt = createPromptForActivity(activity);
         String aiResponse = geminiService.getRecommendations(prompt);
         log.info("RESPONSE FROM AI:\n{}", aiResponse);
         return processAiResponse(activity, aiResponse);
     }
 
-    private Recommendations processAiResponse(Activity activity, String aiResponse) {
+    private Recommendations processAiResponse(ActivityEvent activity, String aiResponse) {
         try{
             ObjectMapper mapper = new ObjectMapper();
             JsonNode rootNode = mapper.readTree(aiResponse);
@@ -72,7 +72,7 @@ public class ActivityAiService {
         }
     }
 
-    private Recommendations createDefaultRecommendation(Activity activity) {
+    private Recommendations createDefaultRecommendation(ActivityEvent activity) {
         return Recommendations.builder()
                 .activityId(activity.getId())
                 .userId(activity.getUserId())
@@ -156,7 +156,7 @@ public class ActivityAiService {
         return stripped.trim();
     }
 
-    private String createPromptForActivity(Activity activity) {
+    private String createPromptForActivity(ActivityEvent activity) {
         return String.format("""
         Analyze this fitness activity and provide detailed recommendations in the following EXACT JSON format:
         {

@@ -1,0 +1,11 @@
+.git
+.gitignore
+.idea
+*.iml
+**/target
+**/node_modules
+frontend/dist
+.env
+.env.*
+*.log
+coverage

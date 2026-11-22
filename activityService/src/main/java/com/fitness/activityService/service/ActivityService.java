@@ -5,6 +5,7 @@ import com.fitness.activityService.dto.ActivityResponse;
 import com.fitness.activityService.exception.InvalidUserException;
 import com.fitness.activityService.model.Activity;
 import com.fitness.activityService.repository.ActivityRepository;
+import com.fitness.contracts.ActivityEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +19,7 @@ public class ActivityService {
 
     private final ActivityRepository activityRepository;
     private final UserValidationService userValidationService;
-    private final KafkaTemplate<String, Activity> kafkaTemplate;
+    private final KafkaTemplate<String, ActivityEvent> kafkaTemplate;
 
     @Value("${kafka.topic.name}")
     private String topicName;
@@ -43,12 +44,26 @@ public class ActivityService {
         Activity savedActivity = activityRepository.save(activity);
 
         try {
-            kafkaTemplate.send(topicName, savedActivity.getUserId(), savedActivity);
+            kafkaTemplate.send(topicName, savedActivity.getUserId(), toEvent(savedActivity));
         } catch (Exception e) {
             log.error("Failed to publish activity {} to Kafka", savedActivity.getId(), e);
         }
 
         return mapToResponse(savedActivity);
+    }
+
+    private ActivityEvent toEvent(Activity activity) {
+        return ActivityEvent.builder()
+                .id(activity.getId())
+                .userId(activity.getUserId())
+                .type(activity.getType())
+                .duration(activity.getDuration())
+                .caloriesBurned(activity.getCaloriesBurned())
+                .startTime(activity.getStartTime())
+                .additionalMetrics(activity.getAdditionalMetrics())
+                .createdAt(activity.getCreatedAt())
+                .updatedAt(activity.getUpdatedAt())
+                .build();
     }
 
     private ActivityResponse mapToResponse(Activity activity) {
