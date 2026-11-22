@@ -4,6 +4,8 @@ import com.fitness.aiService.model.Recommendations;
 import com.fitness.aiService.repository.RecommendationRepo;
 import com.fitness.contracts.ActivityEvent;
 import com.fitness.contracts.ActivityType;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -24,6 +26,12 @@ class ActivityMessageListenerTest {
 
     @Mock
     private RecommendationRepo recommendationRepo;
+
+    @Mock
+    private MeterRegistry meterRegistry;
+
+    @Mock
+    private Counter counter;
 
     @InjectMocks
     private ActivityMessageListener listener;
@@ -50,9 +58,11 @@ class ActivityMessageListenerTest {
                 .createdAt(LocalDateTime.now())
                 .build();
         when(activityAiService.generateRecommendation(event)).thenReturn(recommendation);
+        when(meterRegistry.counter("fitness.recommendations.generated")).thenReturn(counter);
 
         listener.processActivity(event);
 
         verify(recommendationRepo).save(recommendation);
+        verify(counter).increment();
     }
 }

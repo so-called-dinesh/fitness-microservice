@@ -8,6 +8,7 @@ import com.fitness.activityService.model.Activity;
 import com.fitness.activityService.repository.ActivityRepository;
 import com.fitness.contracts.ActivityEvent;
 import com.fitness.contracts.PageResponse;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,7 @@ public class ActivityService {
     private final ActivityRepository activityRepository;
     private final UserValidationService userValidationService;
     private final KafkaTemplate<String, ActivityEvent> kafkaTemplate;
+    private final MeterRegistry meterRegistry;
 
     @Value("${kafka.topic.name}")
     private String topicName;
@@ -49,6 +51,7 @@ public class ActivityService {
                 .build();
 
         Activity savedActivity = activityRepository.save(activity);
+        meterRegistry.counter("fitness.activities.tracked", "type", request.getType().name()).increment();
 
         try {
             kafkaTemplate.send(topicName, savedActivity.getUserId(), toEvent(savedActivity));

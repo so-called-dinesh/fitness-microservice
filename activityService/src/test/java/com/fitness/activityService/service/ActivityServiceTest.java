@@ -9,6 +9,8 @@ import com.fitness.activityService.repository.ActivityRepository;
 import com.fitness.contracts.ActivityEvent;
 import com.fitness.contracts.ActivityType;
 import com.fitness.contracts.PageResponse;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +36,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class ActivityServiceTest {
@@ -47,12 +50,19 @@ class ActivityServiceTest {
     @Mock
     private KafkaTemplate<String, ActivityEvent> kafkaTemplate;
 
+    @Mock
+    private MeterRegistry meterRegistry;
+
+    @Mock
+    private Counter counter;
+
     @InjectMocks
     private ActivityService activityService;
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(activityService, "topicName", "activity-events");
+        lenient().when(meterRegistry.counter(anyString(), any(String[].class))).thenReturn(counter);
     }
 
     @Test

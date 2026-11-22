@@ -6,6 +6,7 @@ import com.fitness.userService.dto.UserResponse;
 import com.fitness.userService.exception.UserNotFoundException;
 import com.fitness.userService.models.User;
 import com.fitness.userService.repository.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,6 +24,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final MeterRegistry meterRegistry;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -43,7 +45,9 @@ public class UserService {
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
 
-        return mapToResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        meterRegistry.counter("fitness.users.registered").increment();
+        return mapToResponse(saved);
     }
 
     @Transactional(readOnly = true)
