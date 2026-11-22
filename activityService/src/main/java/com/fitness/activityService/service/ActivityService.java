@@ -2,15 +2,22 @@ package com.fitness.activityService.service;
 
 import com.fitness.activityService.dto.ActivityRequest;
 import com.fitness.activityService.dto.ActivityResponse;
+import com.fitness.activityService.exception.ActivityNotFoundException;
 import com.fitness.activityService.exception.InvalidUserException;
 import com.fitness.activityService.model.Activity;
 import com.fitness.activityService.repository.ActivityRepository;
 import com.fitness.contracts.ActivityEvent;
+import com.fitness.contracts.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -50,6 +57,24 @@ public class ActivityService {
         }
 
         return mapToResponse(savedActivity);
+    }
+
+    public PageResponse<ActivityResponse> getActivities(String userId, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "startTime"));
+        Page<Activity> activities = activityRepository.findByUserId(userId, pageRequest);
+        List<ActivityResponse> content = activities.getContent().stream()
+                .map(this::mapToResponse)
+                .toList();
+        return PageResponse.of(content, activities.getNumber(), activities.getSize(), activities.getTotalElements());
+    }
+
+    public ActivityResponse getActivity(String id) {
+        Activity activity = activityRepository.findById(id)
+                .orElseThrow(() -> new ActivityNotFoundException(id));
+        return mapToResponse(activity);
     }
 
     private ActivityEvent toEvent(Activity activity) {
