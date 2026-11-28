@@ -5,6 +5,15 @@ import { AuthContext } from '@/auth/auth-context'
 import type { AuthContextValue } from '@/auth/auth-context'
 import { keycloak } from '@/auth/keycloak'
 
+let initPromise: Promise<boolean> | null = null
+
+function ensureKeycloakInit(): Promise<boolean> {
+  if (!initPromise) {
+    initPromise = keycloak.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false })
+  }
+  return initPromise
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [authenticated, setAuthenticated] = useState(false)
@@ -18,8 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void keycloak.updateToken(30).catch(() => keycloak.logout())
     }
 
-    keycloak
-      .init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false })
+    ensureKeycloakInit()
       .then((loggedIn) => {
         if (cancelled) return
         setAuthenticated(loggedIn)
