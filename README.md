@@ -115,8 +115,9 @@ cd gateway && mvn spring-boot:run
 1. Access Keycloak Admin at http://localhost:8181 (admin/admin)
 2. Create realm `fitness-app`
 3. Create client `oauth2-pkce-client` with:
-   - Valid redirect URIs: `http://localhost:8080/*`
-   - Web origins: `http://localhost:8080`
+   - Valid redirect URIs: `http://localhost:5173/*`, `http://localhost:8080/*`
+   - Web origins: `http://localhost:5173`, `http://localhost:8080`
+   - Client authentication: Off (public client), PKCE code challenge method `S256`
    - Direct Access Grants: Enabled
 4. Create user `fitness` with password `fitness123`
 

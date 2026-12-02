@@ -60,6 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void keycloak.logout()
   }, [])
 
+  const register = useCallback(() => {
+    void keycloak.register()
+  }, [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       ready,
@@ -73,8 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         'Athlete',
       login,
       logout,
+      register,
     }),
-    [ready, authenticated, error, tokenParsed, login, logout],
+    [ready, authenticated, error, tokenParsed, login, logout, register],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

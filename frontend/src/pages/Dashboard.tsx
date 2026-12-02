@@ -4,6 +4,8 @@ import { useAuth } from '@/auth/auth-context'
 import { useActivities } from '@/hooks/useActivities'
 import { useRecommendationsForUser } from '@/hooks/useRecommendations'
 import { activityTypeLabel } from '@/lib/types'
+import { errorMessage } from '@/lib/http'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -31,6 +33,20 @@ export function DashboardPage() {
           View all activities
         </Button>
       </div>
+
+      {activities.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>Could not load your activity stats</AlertTitle>
+          <AlertDescription>{errorMessage(activities.error)}</AlertDescription>
+        </Alert>
+      )}
+
+      {recommendations.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>Could not load recommendations</AlertTitle>
+          <AlertDescription>{errorMessage(recommendations.error)}</AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
@@ -137,7 +153,7 @@ export function DashboardPage() {
             ) : (
               recommendations.data?.content.map((item) => (
                 <div key={item.id} className="rounded-md border p-3">
-                  <p className="text-xs font-medium text-muted-foreground">{item.type}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{activityTypeLabel(item.type)}</p>
                   <p className="mt-1 text-sm">{item.recommendation}</p>
                 </div>
               ))

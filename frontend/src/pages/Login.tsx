@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export function LoginPage() {
-  const { ready, authenticated, error, login } = useAuth()
+  const { ready, authenticated, error, login, register } = useAuth()
 
   if (!ready) {
     return <LoadingScreen label="Connecting to your account…" />
@@ -32,6 +32,14 @@ export function LoginPage() {
           )}
           <Button className="w-full" onClick={login}>
             Sign in
+          </Button>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            <span>New to FitFlow?</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <Button variant="outline" className="w-full" onClick={register}>
+            Create an account
           </Button>
         </CardContent>
       </Card>

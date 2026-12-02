@@ -67,17 +67,24 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.7.3
     container_name: keycloak
-    command: start-dev
+    command: ["start-dev", "--import-realm"]
     ports:
       - "127.0.0.1:8181:8080"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8181
+      KC_HOSTNAME_STRICT: "false"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 20
+      start_period: 40s
 
   # ============================================
   # DISCOVERY & CONFIG (need infra healthy first)
@@ -227,6 +234,20 @@ services:
       CONFIG_SERVER_HOST: configserver
       KEYCLOAK_HOST: keycloak
       KEYCLOAK_PORT: "8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8080
+        VITE_KEYCLOAK_URL: http://localhost:8181
+    container_name: frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      gateway:
+        condition: service_started
 
 volumes:
   postgres_data:

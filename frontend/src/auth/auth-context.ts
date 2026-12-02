@@ -10,6 +10,7 @@ export interface AuthContextValue {
   username: string
   login: () => void
   logout: () => void
+  register: () => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

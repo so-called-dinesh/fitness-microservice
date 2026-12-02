@@ -4,15 +4,14 @@ import com.fitness.gateway.user.RegisterRequest;
 import com.fitness.gateway.user.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
-import org.springframework.web.server.WebFilter;
-import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 import java.util.Collection;
@@ -31,8 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-@Order(Ordered.LOWEST_PRECEDENCE)
-public class KeycloakUserSyncFilter implements WebFilter {
+public class KeycloakUserSyncFilter implements GlobalFilter, Ordered {
 
     private static final String USER_ID_HEADER = "X-User-ID";
     private static final String USER_ROLES_HEADER = "X-User-Roles";
@@ -41,7 +39,12 @@ public class KeycloakUserSyncFilter implements WebFilter {
     private final Set<String> syncedUsers = ConcurrentHashMap.newKeySet();
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+    public int getOrder() {
+        return -1;
+    }
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         return exchange.getPrincipal()
                 .ofType(JwtAuthenticationToken.class)
                 .flatMap(auth -> {
@@ -67,7 +70,7 @@ public class KeycloakUserSyncFilter implements WebFilter {
                 .switchIfEmpty(Mono.defer(() -> chain.filter(exchange)));
     }
 
-    private Mono<Void> chainWithHeaders(ServerWebExchange exchange, WebFilterChain chain,
+    private Mono<Void> chainWithHeaders(ServerWebExchange exchange, GatewayFilterChain chain,
                                         String userId, String roles) {
         ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
                 .header(USER_ID_HEADER, userId)

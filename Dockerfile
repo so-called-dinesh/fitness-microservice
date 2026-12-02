@@ -8,7 +8,11 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 ARG MODULE
 COPY . .
-RUN mvn -q -pl "${MODULE}" -am -DskipTests package
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -q -B -pl "${MODULE}" -am -DskipTests \
+    -Dmaven.wagon.http.retryHandler.count=5 \
+    -Dmaven.wagon.httpconnectionManager.ttlSeconds=120 \
+    package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

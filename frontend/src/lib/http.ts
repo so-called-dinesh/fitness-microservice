@@ -32,6 +32,13 @@ http.interceptors.response.use(
   },
 )
 
+export function errorStatus(error: unknown): number | undefined {
+  if (axios.isAxiosError(error)) {
+    return error.response?.status
+  }
+  return undefined
+}
+
 export function errorMessage(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data as { detail?: string; message?: string; title?: string } | undefined

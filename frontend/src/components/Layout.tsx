@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { Activity, Home, LogOut, Sparkles, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/auth/auth-context'
+import { useEnsureUser } from '@/hooks/useEnsureUser'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -30,6 +31,7 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 
 export function Layout() {
   const { username, logout } = useAuth()
+  useEnsureUser()
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
