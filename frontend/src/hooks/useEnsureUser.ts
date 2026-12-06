@@ -39,7 +39,7 @@ export function useEnsureUser() {
       },
       {
         onSuccess: () => {
-          toast({ title: 'Profile created', description: 'Welcome to FitFlow!', variant: 'success' })
+          toast({ title: 'Profile created', description: 'Welcome to PulseGrid!', variant: 'success' })
         },
         onError: (error) => {
           toast({
