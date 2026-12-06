@@ -5,14 +5,15 @@ services:
   postgres:
     image: postgres:16
     container_name: postgres
-    ports:
-      - "5432:5432"
+    restart: unless-stopped
     environment:
       POSTGRES_DB: fitness_user_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-1234}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -22,63 +23,79 @@ services:
   mongodb:
     image: mongo:7
     container_name: mongodb
-    ports:
-      - "27017:27017"
+    restart: unless-stopped
     volumes:
       - mongodb_data:/data/db
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 15s
       retries: 5
+      start_period: 30s
 
-  zookeeper:
-    image: confluentinc/cp-zookeeper:7.5.0
-    container_name: zookeeper
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-    healthcheck:
-      test: ["CMD-SHELL", "echo srvr | nc localhost 2181 | grep -q 'Zookeeper version'"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+  demo-seed:
+    image: mongo:7
+    container_name: demo-seed
+    restart: "no"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./seed/mongo-demo.js:/seed/mongo-demo.js:ro
+    entrypoint: ["mongosh", "--quiet", "mongodb://mongodb:27017/ActivityDB", "/seed/mongo-demo.js"]
+    security_opt:
+      - no-new-privileges:true
 
   kafka:
-    image: confluentinc/cp-kafka:7.5.0
+    image: apache/kafka:4.1.0
     container_name: kafka
-    depends_on:
-      zookeeper:
-        condition: service_healthy
-    ports:
-      - "9092:9092"
+    restart: unless-stopped
     environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list"]
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
       interval: 10s
       timeout: 10s
       retries: 10
+      start_period: 30s
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.7.3
     container_name: keycloak
+    restart: unless-stopped
     command: ["start-dev", "--import-realm"]
     ports:
       - "127.0.0.1:8181:8080"
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD must be set in .env}
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
       KC_HOSTNAME: http://localhost:8181
       KC_HOSTNAME_STRICT: "false"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000"]
       interval: 10s
@@ -97,13 +114,17 @@ services:
         MODULE: eureka
         PORT: 8761
     container_name: eureka
+    restart: unless-stopped
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/localhost/8761' || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
+      start_period: 30s
 
   configserver:
     build:
@@ -113,19 +134,23 @@ services:
         MODULE: configServer
         PORT: 8888
     container_name: configServer
+    restart: unless-stopped
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"
     depends_on:
       eureka:
         condition: service_healthy
     environment:
       MONGODB_HOST: mongodb
       KAFKA_HOST: kafka
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/localhost/8888' || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
+      start_period: 30s
 
   # ============================================
   # APPLICATION SERVICES (need discovery + config + their own data store)
@@ -138,6 +163,7 @@ services:
         MODULE: userService
         PORT: 8081
     container_name: userService
+    restart: unless-stopped
     depends_on:
       eureka:
         condition: service_healthy
@@ -149,7 +175,15 @@ services:
       EUREKA_HOST: eureka
       CONFIG_SERVER_HOST: configserver
       POSTGRES_HOST: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-1234}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/localhost/8081' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
 
   activityservice:
     build:
@@ -159,6 +193,7 @@ services:
         MODULE: activityService
         PORT: 8082
     container_name: activityService
+    restart: unless-stopped
     depends_on:
       eureka:
         condition: service_healthy
@@ -169,12 +204,20 @@ services:
       kafka:
         condition: service_healthy
       userservice:
-        condition: service_started
+        condition: service_healthy
     environment:
       EUREKA_HOST: eureka
       CONFIG_SERVER_HOST: configserver
       MONGODB_HOST: mongodb
       KAFKA_HOST: kafka
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/localhost/8082' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
 
   aiservice:
     build:
@@ -184,6 +227,7 @@ services:
         MODULE: aiService
         PORT: 8083
     container_name: aiService
+    restart: unless-stopped
     depends_on:
       eureka:
         condition: service_healthy
@@ -194,7 +238,7 @@ services:
       kafka:
         condition: service_healthy
       activityservice:
-        condition: service_started
+        condition: service_healthy
     environment:
       EUREKA_HOST: eureka
       CONFIG_SERVER_HOST: configserver
@@ -202,6 +246,14 @@ services:
       KAFKA_HOST: kafka
       GEMINI_URL: ${GEMINI_URL}
       GEMINI_KEY: ${GEMINI_KEY}
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/localhost/8083' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
 
   # ============================================
   # EDGE (starts last — needs every downstream service up)
@@ -214,6 +266,7 @@ services:
         MODULE: gateway
         PORT: 8080
     container_name: gateway
+    restart: unless-stopped
     ports:
       - "8080:8080"
     depends_on:
@@ -222,11 +275,11 @@ services:
       configserver:
         condition: service_healthy
       userservice:
-        condition: service_started
+        condition: service_healthy
       activityservice:
-        condition: service_started
+        condition: service_healthy
       aiservice:
-        condition: service_started
+        condition: service_healthy
       keycloak:
         condition: service_healthy
     environment:
@@ -234,6 +287,15 @@ services:
       CONFIG_SERVER_HOST: configserver
       KEYCLOAK_HOST: keycloak
       KEYCLOAK_PORT: "8080"
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173}
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/localhost/8080' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   frontend:
     build:
@@ -243,12 +305,22 @@ services:
         VITE_API_URL: http://localhost:8080
         VITE_KEYCLOAK_URL: http://localhost:8181
     container_name: frontend
+    restart: unless-stopped
     ports:
-      - "3000:80"
+      - "3000:8080"
     depends_on:
       gateway:
-        condition: service_started
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
 volumes:
   postgres_data:
   mongodb_data:
+  kafka_data:

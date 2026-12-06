@@ -18,6 +18,9 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 ARG MODULE
 ARG PORT
-COPY --from=build "/app/${MODULE}/target/*.jar" app.jar
+RUN groupadd --system app \
+    && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app
+COPY --from=build --chown=app:app "/app/${MODULE}/target/*.jar" app.jar
+USER app
 EXPOSE ${PORT}
 ENTRYPOINT ["java", "-jar", "app.jar"]
