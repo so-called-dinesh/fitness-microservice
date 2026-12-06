@@ -10,9 +10,7 @@ import java.util.Arrays;
 public class UserAccessGuard {
 
     public void requireOwnerOrAdmin(String requesterId, String rolesHeader, String ownerKeycloakId) {
-        if (requesterId == null || requesterId.isBlank()) {
-            return;
-        }
+        requireAuthenticated(requesterId);
         if (requesterId.equals(ownerKeycloakId)) {
             return;
         }
@@ -22,9 +20,16 @@ public class UserAccessGuard {
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
     }
 
-    public void requireAdmin(String rolesHeader) {
+    public void requireAdmin(String requesterId, String rolesHeader) {
+        requireAuthenticated(requesterId);
         if (!hasRole(rolesHeader, "ADMIN")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin role required");
+        }
+    }
+
+    private void requireAuthenticated(String requesterId) {
+        if (requesterId == null || requesterId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing authenticated user");
         }
     }
 

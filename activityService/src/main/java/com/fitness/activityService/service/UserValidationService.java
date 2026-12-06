@@ -17,6 +17,7 @@ public class UserValidationService {
         try {
             Boolean result = userServiceWebClient.get()
                     .uri("/api/users/{userId}/validate", userId)
+                    .header("X-User-ID", userId)
                     .retrieve()
                     .bodyToMono(Boolean.class)
                     .block();

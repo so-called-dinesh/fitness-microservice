@@ -11,9 +11,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -31,11 +33,12 @@ public class UserService {
         Optional<User> existing = userRepository.findByEmail(request.getEmail());
         if (existing.isPresent()) {
             User user = existing.get();
-            if (request.getKeycloakId() != null && user.getKeycloakId() == null) {
-                user.setKeycloakId(request.getKeycloakId());
-                user = userRepository.save(user);
+            if (request.getKeycloakId() != null && request.getKeycloakId().equals(user.getKeycloakId())) {
+                return mapToResponse(user);
             }
-            return mapToResponse(user);
+            // Never silently attach a different (or previously unlinked) Keycloak identity to
+            // an existing email: that would let a caller claim another person's account.
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
         }
 
         User user = new User();

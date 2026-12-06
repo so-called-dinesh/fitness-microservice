@@ -17,7 +17,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,12 +73,28 @@ class UserServiceTest {
     }
 
     @Test
-    void registerLinksKeycloakIdToExistingEmail() {
+    void registerRejectsLinkingKeycloakIdToExistingEmail() {
         User existing = new User();
         existing.setId("user-1");
         existing.setEmail("john@example.com");
         when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(existing));
-        when(userRepository.save(existing)).thenReturn(existing);
+
+        RegisterRequest request = registerRequest();
+        request.setKeycloakId("kc-1");
+
+        assertThatThrownBy(() -> userService.register(request))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void registerReturnsExistingUserWhenKeycloakIdMatches() {
+        User existing = new User();
+        existing.setId("user-1");
+        existing.setEmail("john@example.com");
+        existing.setKeycloakId("kc-1");
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(existing));
 
         RegisterRequest request = registerRequest();
         request.setKeycloakId("kc-1");
@@ -83,7 +102,7 @@ class UserServiceTest {
         UserResponse response = userService.register(request);
 
         assertThat(response.getKeycloakId()).isEqualTo("kc-1");
-        verify(userRepository).save(existing);
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test

@@ -11,7 +11,7 @@ public class RecommendationAccessGuard {
 
     public void requireOwnerOrAdmin(String requesterId, String rolesHeader, String ownerId) {
         if (requesterId == null || requesterId.isBlank()) {
-            return;
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing authenticated user");
         }
         if (requesterId.equals(ownerId)) {
             return;

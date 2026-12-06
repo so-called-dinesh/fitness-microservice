@@ -47,36 +47,57 @@ public class KeycloakUserSyncFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         return exchange.getPrincipal()
                 .ofType(JwtAuthenticationToken.class)
-                .flatMap(auth -> {
-                    Jwt jwt = auth.getToken();
-                    String userId = jwt.getSubject();
-                    if (userId == null || userId.isBlank()) {
-                        return chain.filter(exchange);
-                    }
+                // The sentinel values keep switchIfEmpty tied to "no principal" rather than to
+                // the downstream chain completing empty (Mono<Void>), which would run it twice.
+                .flatMap(auth -> synchroniseAndForward(exchange, chain, auth).thenReturn(Boolean.TRUE))
+                .switchIfEmpty(Mono.defer(() ->
+                        chain.filter(stripIdentityHeaders(exchange)).thenReturn(Boolean.FALSE)))
+                .then();
+    }
 
-                    String roles = extractRealmRoles(jwt);
-                    if (syncedUsers.contains(userId)) {
-                        return chainWithHeaders(exchange, chain, userId, roles);
-                    }
+    private Mono<Void> synchroniseAndForward(ServerWebExchange exchange, GatewayFilterChain chain,
+                                             JwtAuthenticationToken auth) {
+        Jwt jwt = auth.getToken();
+        String userId = jwt.getSubject();
+        if (userId == null || userId.isBlank()) {
+            return chain.filter(stripIdentityHeaders(exchange));
+        }
 
-                    RegisterRequest registerRequest = toRegisterRequest(jwt, userId);
-                    return userService.validateUser(userId)
-                            .flatMap(exists -> exists
-                                    ? Mono.just(Boolean.TRUE)
-                                    : userService.registerUser(registerRequest).thenReturn(Boolean.TRUE))
-                            .doOnNext(ok -> syncedUsers.add(userId))
-                            .then(Mono.defer(() -> chainWithHeaders(exchange, chain, userId, roles)));
-                })
-                .switchIfEmpty(Mono.defer(() -> chain.filter(exchange)));
+        String roles = extractRealmRoles(jwt);
+        if (syncedUsers.contains(userId)) {
+            return chainWithHeaders(exchange, chain, userId, roles);
+        }
+
+        RegisterRequest registerRequest = toRegisterRequest(jwt, userId);
+        return userService.validateUser(userId)
+                .flatMap(exists -> exists
+                        ? Mono.just(Boolean.TRUE)
+                        : userService.registerUser(registerRequest).thenReturn(Boolean.TRUE))
+                .doOnNext(ok -> syncedUsers.add(userId))
+                .then(Mono.defer(() -> chainWithHeaders(exchange, chain, userId, roles)));
     }
 
     private Mono<Void> chainWithHeaders(ServerWebExchange exchange, GatewayFilterChain chain,
                                         String userId, String roles) {
+        // Outside callers may supply these headers; replace (never append to) them so a
+        // client cannot smuggle a different identity or elevated roles downstream.
         ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
-                .header(USER_ID_HEADER, userId)
-                .header(USER_ROLES_HEADER, roles)
+                .headers(headers -> {
+                    headers.set(USER_ID_HEADER, userId);
+                    headers.set(USER_ROLES_HEADER, roles);
+                })
                 .build();
         return chain.filter(exchange.mutate().request(mutatedRequest).build());
+    }
+
+    private ServerWebExchange stripIdentityHeaders(ServerWebExchange exchange) {
+        ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
+                .headers(headers -> {
+                    headers.remove(USER_ID_HEADER);
+                    headers.remove(USER_ROLES_HEADER);
+                })
+                .build();
+        return exchange.mutate().request(mutatedRequest).build();
     }
 
     private RegisterRequest toRegisterRequest(Jwt jwt, String userId) {

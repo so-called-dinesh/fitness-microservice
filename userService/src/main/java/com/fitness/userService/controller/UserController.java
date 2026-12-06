@@ -36,8 +36,9 @@ public class UserController {
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size (1-100)", example = "20")
             @RequestParam(defaultValue = "20") int size,
+            @RequestHeader(value = "X-User-ID", required = false) String requesterId,
             @RequestHeader(value = "X-User-Roles", required = false) String roles) {
-        accessGuard.requireAdmin(roles);
+        accessGuard.requireAdmin(requesterId, roles);
         return ResponseEntity.ok(userService.getAllUsers(page, size));
     }
 
@@ -62,16 +63,24 @@ public class UserController {
         return ResponseEntity.ok(profile);
     }
 
-    @Operation(summary = "Register a user or link an existing account to a Keycloak id")
+    @Operation(summary = "Register the authenticated user's Keycloak identity")
     @PostMapping("/register")
-    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<UserResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            @RequestHeader(value = "X-User-ID", required = false) String requesterId,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        accessGuard.requireOwnerOrAdmin(requesterId, roles, request.getKeycloakId());
         UserResponse created = userService.register(request);
         return ResponseEntity.created(URI.create("/api/users/" + created.getId())).body(created);
     }
 
-    @Operation(summary = "Check whether a user exists by id or Keycloak id")
+    @Operation(summary = "Check whether the authenticated user exists by id or Keycloak id")
     @GetMapping("/{userId}/validate")
-    public ResponseEntity<Boolean> validateUser(@PathVariable String userId) {
+    public ResponseEntity<Boolean> validateUser(
+            @PathVariable String userId,
+            @RequestHeader(value = "X-User-ID", required = false) String requesterId,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles) {
+        accessGuard.requireOwnerOrAdmin(requesterId, roles, userId);
         return ResponseEntity.ok(userService.existByUserId(userId));
     }
 }
