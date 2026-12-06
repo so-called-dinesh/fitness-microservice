@@ -4,6 +4,8 @@ import com.fitness.aiService.dto.RecommendationResponse;
 import com.fitness.aiService.exception.RecommendationNotFoundException;
 import com.fitness.aiService.model.Recommendations;
 import com.fitness.aiService.repository.RecommendationRepo;
+import com.fitness.contracts.ActivityEvent;
+import com.fitness.contracts.ActivityType;
 import com.fitness.contracts.PageResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +23,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +33,12 @@ class RecommendationServiceTest {
 
     @Mock
     private RecommendationRepo recommendationRepo;
+
+    @Mock
+    private ActivityClient activityClient;
+
+    @Mock
+    private ActivityAiService activityAiService;
 
     @InjectMocks
     private RecommendationService recommendationService;
@@ -63,6 +73,67 @@ class RecommendationServiceTest {
         assertThat(response.getId()).isEqualTo("rec-1");
         assertThat(response.getType()).isEqualTo("RUNNING");
         assertThat(response.getSuggestions()).containsExactly("Intervals: Do 4x400m");
+    }
+
+    @Test
+    void upsertsExistingRecommendationById() {
+        ActivityEvent activity = activity();
+        Recommendations generated = Recommendations.builder()
+                .activityId("act-1")
+                .userId("user-1")
+                .type("RUNNING")
+                .recommendation("Fresh analysis")
+                .build();
+        Recommendations existing = recommendation();
+
+        when(activityClient.getActivity("act-1", "user-1", "USER")).thenReturn(activity);
+        when(activityAiService.generateRecommendation(activity, "user-key")).thenReturn(generated);
+        when(recommendationRepo.findByActivityId("act-1")).thenReturn(Optional.of(existing));
+        when(recommendationRepo.save(any(Recommendations.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        RecommendationResponse response =
+                recommendationService.generateForActivity("act-1", "user-1", "USER", "user-key");
+
+        assertThat(response.getId()).isEqualTo("rec-1");
+        verify(recommendationRepo).save(argThat(saved ->
+                "rec-1".equals(saved.getId()) && "Fresh analysis".equals(saved.getRecommendation())));
+    }
+
+    @Test
+    void createsNewRecommendationWhenNoneExists() {
+        ActivityEvent activity = activity();
+        Recommendations generated = Recommendations.builder()
+                .activityId("act-2")
+                .userId("user-1")
+                .type("RUNNING")
+                .recommendation("Fresh analysis")
+                .build();
+
+        when(activityClient.getActivity("act-2", "user-1", "USER")).thenReturn(activity);
+        when(activityAiService.generateRecommendation(activity, "user-key")).thenReturn(generated);
+        when(recommendationRepo.findByActivityId("act-2")).thenReturn(Optional.empty());
+        when(recommendationRepo.save(any(Recommendations.class))).thenAnswer(invocation -> {
+            Recommendations saved = invocation.getArgument(0);
+            saved.setId("rec-new");
+            return saved;
+        });
+
+        RecommendationResponse response =
+                recommendationService.generateForActivity("act-2", "user-1", "USER", "user-key");
+
+        assertThat(response.getId()).isEqualTo("rec-new");
+        verify(recommendationRepo).save(argThat(saved -> "Fresh analysis".equals(saved.getRecommendation())));
+    }
+
+    private ActivityEvent activity() {
+        return ActivityEvent.builder()
+                .id("act-1")
+                .userId("user-1")
+                .type(ActivityType.RUNNING)
+                .duration(30)
+                .caloriesBurned(250)
+                .build();
     }
 
     private Recommendations recommendation() {

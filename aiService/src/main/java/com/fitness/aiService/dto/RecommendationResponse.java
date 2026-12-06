@@ -16,5 +16,7 @@ public class RecommendationResponse {
     private List<String> improvements;
     private List<String> suggestions;
     private List<String> safety;
+    private String rawResponse;
+    private String error;
     private LocalDateTime createdAt;
 }

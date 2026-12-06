@@ -54,6 +54,8 @@ export interface Recommendation {
   improvements?: string[] | null
   suggestions?: string[] | null
   safety?: string[] | null
+  rawResponse?: string | null
+  error?: string | null
   createdAt?: string
 }
 

@@ -21,4 +21,20 @@ export const recommendationsApi = {
     const { data } = await http.get<Recommendation>(`/api/recommendations/activity/${activityId}`)
     return data
   },
+
+  async generateForActivity(activityId: string, apiKey: string): Promise<Recommendation> {
+    const { data } = await http.post<Recommendation>(
+      `/api/recommendations/activity/${activityId}/generate`,
+      undefined,
+      { headers: { 'X-Gemini-Api-Key': apiKey } },
+    )
+    return data
+  },
+
+  async validateKey(apiKey: string): Promise<{ valid: boolean }> {
+    const { data } = await http.post<{ valid: boolean }>('/api/recommendations/validate-key', undefined, {
+      headers: { 'X-Gemini-Api-Key': apiKey },
+    })
+    return data
+  },
 }

@@ -60,12 +60,43 @@ describe('api clients unwrap PageResponse', () => {
   })
 
   it('returns the current user profile', async () => {
-    const user: User = { id: 'u1', keycloakId: 'k1', email: 'athlete@fitflow.dev' }
+    const user: User = { id: 'u1', keycloakId: 'k1', email: 'athlete@pulsegrid.dev' }
     get.mockResolvedValue({ data: user })
 
     const result = await usersApi.getMe()
 
     expect(result).toBe(user)
     expect(get).toHaveBeenCalledWith('/api/users/me')
+  })
+})
+
+describe('gemini key requests', () => {
+  it('sends the key when generating a recommendation', async () => {
+    const recommendation: Recommendation = {
+      id: 'r1',
+      activityId: 'a1',
+      userId: 'u1',
+      type: 'RUNNING',
+      recommendation: 'Keep it up',
+    }
+    post.mockResolvedValue({ data: recommendation })
+
+    const result = await recommendationsApi.generateForActivity('a1', 'secret-key')
+
+    expect(result).toBe(recommendation)
+    expect(post).toHaveBeenCalledWith('/api/recommendations/activity/a1/generate', undefined, {
+      headers: { 'X-Gemini-Api-Key': 'secret-key' },
+    })
+  })
+
+  it('sends the key when validating it', async () => {
+    post.mockResolvedValue({ data: { valid: true } })
+
+    const result = await recommendationsApi.validateKey('secret-key')
+
+    expect(result).toEqual({ valid: true })
+    expect(post).toHaveBeenCalledWith('/api/recommendations/validate-key', undefined, {
+      headers: { 'X-Gemini-Api-Key': 'secret-key' },
+    })
   })
 })

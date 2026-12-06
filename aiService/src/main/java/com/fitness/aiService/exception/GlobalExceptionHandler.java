@@ -22,6 +22,23 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(GeminiApiException.class)
+    public ProblemDetail handleGeminiApi(GeminiApiException ex) {
+        boolean clientError = ex.getUpstreamStatus() != null && ex.getUpstreamStatus().is4xxClientError();
+        HttpStatus status = clientError ? HttpStatus.BAD_REQUEST : HttpStatus.BAD_GATEWAY;
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+        problem.setTitle(clientError ? "Gemini API error" : "Gemini API unavailable");
+        return problem;
+    }
+
+    @ExceptionHandler(ActivityServiceUnavailableException.class)
+    public ProblemDetail handleActivityServiceUnavailable(ActivityServiceUnavailableException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_GATEWAY, "Could not load the activity. Please try again later.");
+        problem.setTitle("Activity service unavailable");
+        return problem;
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> errors = new HashMap<>();

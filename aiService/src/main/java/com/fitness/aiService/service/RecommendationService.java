@@ -4,6 +4,7 @@ import com.fitness.aiService.dto.RecommendationResponse;
 import com.fitness.aiService.exception.RecommendationNotFoundException;
 import com.fitness.aiService.model.Recommendations;
 import com.fitness.aiService.repository.RecommendationRepo;
+import com.fitness.contracts.ActivityEvent;
 import com.fitness.contracts.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -18,6 +19,8 @@ import java.util.List;
 public class RecommendationService {
 
     private final RecommendationRepo recommendationRepo;
+    private final ActivityClient activityClient;
+    private final ActivityAiService activityAiService;
 
     public PageResponse<RecommendationResponse> getUserRecommendation(String userId, int page, int size) {
         PageRequest pageRequest = PageRequest.of(
@@ -38,6 +41,20 @@ public class RecommendationService {
         return mapToResponse(recommendation);
     }
 
+    public RecommendationResponse generateForActivity(
+            String activityId, String requesterId, String roles, String apiKey) {
+        ActivityEvent activity = activityClient.getActivity(activityId, requesterId, roles);
+        Recommendations generated = activityAiService.generateRecommendation(activity, apiKey);
+        recommendationRepo.findByActivityId(activityId).ifPresent(existing -> {
+            generated.setId(existing.getId());
+            if (existing.getCreatedAt() != null) {
+                generated.setCreatedAt(existing.getCreatedAt());
+            }
+        });
+        Recommendations saved = recommendationRepo.save(generated);
+        return mapToResponse(saved);
+    }
+
     private RecommendationResponse mapToResponse(Recommendations recommendation) {
         RecommendationResponse response = new RecommendationResponse();
         response.setId(recommendation.getId());
@@ -48,6 +65,8 @@ public class RecommendationService {
         response.setImprovements(recommendation.getImprovements());
         response.setSuggestions(recommendation.getSuggestions());
         response.setSafety(recommendation.getSafety());
+        response.setRawResponse(recommendation.getRawResponse());
+        response.setError(recommendation.getError());
         response.setCreatedAt(recommendation.getCreatedAt());
         return response;
     }

@@ -27,6 +27,8 @@ public class Recommendations {
     private List<String> improvements;
     private List<String> suggestions;
     private List<String> safety;
+    private String rawResponse;
+    private String error;
 
     @CreatedDate
     private LocalDateTime createdAt;

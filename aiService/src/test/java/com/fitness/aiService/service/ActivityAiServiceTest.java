@@ -1,6 +1,7 @@
 package com.fitness.aiService.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fitness.aiService.exception.GeminiApiException;
 import com.fitness.aiService.model.Recommendations;
 import com.fitness.contracts.ActivityEvent;
 import com.fitness.contracts.ActivityType;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
@@ -73,6 +75,47 @@ class ActivityAiServiceTest {
         assertThat(recommendation.getRecommendation()).isEqualTo("Unable to generate detailed analysis");
         assertThat(recommendation.getImprovements()).containsExactly("Continue with your current routine.");
         assertThat(recommendation.getSafety()).hasSize(3);
+    }
+
+    @Test
+    void storesRawResponseAndNoErrorOnSuccess() {
+        when(geminiService.getRecommendations(anyString()))
+                .thenReturn("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{}\"}]}}]}");
+
+        Recommendations recommendation = activityAiService.generateRecommendation(activity());
+
+        assertThat(recommendation.getRawResponse()).contains("candidates");
+        assertThat(recommendation.getError()).isNull();
+    }
+
+    @Test
+    void storesRawResponseAndErrorWhenParsingFails() {
+        when(geminiService.getRecommendations(anyString())).thenReturn("not-json");
+
+        Recommendations recommendation = activityAiService.generateRecommendation(activity());
+
+        assertThat(recommendation.getRawResponse()).isEqualTo("not-json");
+        assertThat(recommendation.getError()).isNotBlank();
+    }
+
+    @Test
+    void propagatesGeminiFailureForManualGeneration() {
+        when(geminiService.getRecommendations(anyString(), anyString()))
+                .thenThrow(new GeminiApiException(400, "Gemini rejected the request."));
+
+        assertThatThrownBy(() -> activityAiService.generateRecommendation(activity(), "user-key"))
+                .isInstanceOf(GeminiApiException.class);
+    }
+
+    @Test
+    void keepsFallbackForAutomaticGenerationWhenGeminiFails() {
+        when(geminiService.getRecommendations(anyString()))
+                .thenThrow(new GeminiApiException(503, "Gemini is down"));
+
+        Recommendations recommendation = activityAiService.generateRecommendation(activity());
+
+        assertThat(recommendation.getRecommendation()).isEqualTo("Unable to generate detailed analysis");
+        assertThat(recommendation.getError()).isEqualTo("Gemini is down");
     }
 
     private String geminiEnvelope(String text) throws Exception {

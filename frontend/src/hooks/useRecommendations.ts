@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { recommendationsApi } from '@/api/recommendations'
 
 export const recommendationKeys = {
@@ -30,5 +30,19 @@ export function useActivityRecommendation(activityId: string | undefined) {
     queryFn: () => recommendationsApi.getForActivity(activityId as string),
     enabled: Boolean(activityId),
     retry: false,
+  })
+}
+
+export function useGenerateRecommendation(activityId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (apiKey: string) =>
+      recommendationsApi.generateForActivity(activityId as string, apiKey),
+    onSuccess: (data) => {
+      if (activityId) {
+        queryClient.setQueryData(recommendationKeys.forActivity(activityId), data)
+      }
+      void queryClient.invalidateQueries({ queryKey: recommendationKeys.all })
+    },
   })
 }
