@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearGuestSession, getGuestAccessToken, hasGuestSession } from '@/auth/guest'
 import { keycloak } from '@/auth/keycloak'
 
 export const gatewayUrl = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:8080'
@@ -9,6 +10,14 @@ export const http = axios.create({
 })
 
 http.interceptors.request.use(async (config) => {
+  if (hasGuestSession()) {
+    const guestToken = await getGuestAccessToken()
+    if (guestToken) {
+      config.headers.Authorization = `Bearer ${guestToken}`
+      return config
+    }
+  }
+
   if (keycloak.authenticated) {
     try {
       await keycloak.updateToken(30)
@@ -26,7 +35,14 @@ http.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
-      void keycloak.logout()
+      if (hasGuestSession()) {
+        clearGuestSession()
+        if (window.location.pathname !== '/login') window.location.assign('/login')
+      } else if (keycloak.authenticated) {
+        void keycloak.logout()
+      } else if (window.location.pathname !== '/login') {
+        window.location.assign('/login')
+      }
     }
     return Promise.reject(error)
   },

@@ -48,6 +48,7 @@
   ],
   "users": [
     {
+      "id": "fec6bc97-4678-4aa2-aced-1e75e72fadbe",
       "username": "fitness",
       "enabled": true,
       "emailVerified": true,
@@ -58,6 +59,25 @@
         {
           "type": "password",
           "value": "fitness123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "3f1c9a7e-2b4d-4c6e-9f80-1a2b3c4d5e6f",
+      "username": "guest",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alex",
+      "lastName": "Rivera",
+      "email": "alex@pulsegrid.dev",
+      "attributes": {
+        "demo": ["true"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "guest123",
           "temporary": false
         }
       ]

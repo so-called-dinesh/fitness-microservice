@@ -8,7 +8,9 @@ export interface AuthContextValue {
   tokenParsed?: KeycloakTokenParsed
   userId?: string
   username: string
+  guest: boolean
   login: () => void
+  loginAsGuest: () => Promise<void>
   logout: () => void
   register: () => void
 }

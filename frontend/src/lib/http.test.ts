@@ -2,17 +2,18 @@ import { describe, expect, it, vi } from 'vitest'
 import { AxiosError } from 'axios'
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 
-const { updateToken, logout, keycloak } = vi.hoisted(() => {
+const { updateToken, logout, keycloak, keycloakUrl } = vi.hoisted(() => {
   const updateToken = vi.fn(async () => true)
   const logout = vi.fn(async () => undefined)
   return {
     updateToken,
     logout,
+    keycloakUrl: 'http://localhost:8181',
     keycloak: { authenticated: true, token: 'token-123', updateToken, logout },
   }
 })
 
-vi.mock('@/auth/keycloak', () => ({ keycloak }))
+vi.mock('@/auth/keycloak', () => ({ keycloak, keycloakUrl }))
 
 import { http } from '@/lib/http'
 
