@@ -1,110 +1,100 @@
 package com.fitness.userService.service;
 
+import com.fitness.contracts.PageResponse;
 import com.fitness.userService.dto.RegisterRequest;
 import com.fitness.userService.dto.UserResponse;
+import com.fitness.userService.exception.UserNotFoundException;
 import com.fitness.userService.models.User;
 import com.fitness.userService.repository.UserRepository;
-import lombok.AllArgsConstructor;
-import org.jspecify.annotations.Nullable;
+import io.micrometer.core.instrument.MeterRegistry;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final MeterRegistry meterRegistry;
 
+    @Transactional
     public UserResponse register(RegisterRequest request) {
-
-        if(userRepository.existsByEmail(request.getEmail())){
-
-            User existingUser = userRepository.findByEmail(request.getEmail());
-
-            UserResponse response = new UserResponse();
-
-            response.setId(existingUser.getId());
-            response.setEmail(existingUser.getEmail());
-            response.setKeycloakId(existingUser.getKeycloakId());
-            response.setPassword(existingUser.getPassword());
-            response.setFirstName(existingUser.getFirstName());
-            response.setLastName(existingUser.getLastName());
-            response.setCreatedAt(existingUser.getCreatedAt());
-            response.setUpdatedAt(existingUser.getUpdatedAt());
-
-            return response;
+        Optional<User> existing = userRepository.findByEmail(request.getEmail());
+        if (existing.isPresent()) {
+            User user = existing.get();
+            if (request.getKeycloakId() != null && request.getKeycloakId().equals(user.getKeycloakId())) {
+                return mapToResponse(user);
+            }
+            // Never silently attach a different (or previously unlinked) Keycloak identity to
+            // an existing email: that would let a caller claim another person's account.
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
         }
 
         User user = new User();
-
         user.setEmail(request.getEmail());
-        user.setPassword(request.getPassword());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setKeycloakId(request.getKeycloakId());
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
 
-        User savedUser = userRepository.save(user);
-
-        UserResponse response = new UserResponse();
-
-        response.setId(savedUser.getId());
-        response.setEmail(savedUser.getEmail());
-        response.setKeycloakId(savedUser.getKeycloakId());
-        response.setPassword(savedUser.getPassword());
-        response.setFirstName(savedUser.getFirstName());
-        response.setLastName(savedUser.getLastName());
-        response.setCreatedAt(savedUser.getCreatedAt());
-        response.setUpdatedAt(savedUser.getUpdatedAt());
-
-        return response;
-
-
+        User saved = userRepository.save(user);
+        meterRegistry.counter("fitness.users.registered").increment();
+        return mapToResponse(saved);
     }
 
-    public @Nullable UserResponse getUserProfile(String userId) {
+    @Transactional(readOnly = true)
+    public UserResponse getUserProfile(String userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(userId));
+        return mapToResponse(user);
+    }
 
+    @Transactional(readOnly = true)
+    public UserResponse getUserProfileByKeycloakId(String keycloakId) {
+        User user = userRepository.findByKeycloakId(keycloakId)
+                .orElseThrow(() -> new UserNotFoundException(keycloakId));
+        return mapToResponse(user);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<UserResponse> getAllUsers(int page, int size) {
+        PageRequest pageRequest = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<User> users = userRepository.findAll(pageRequest);
+        List<UserResponse> content = users.getContent().stream()
+                .map(this::mapToResponse)
+                .toList();
+        return PageResponse.of(content, users.getNumber(), users.getSize(), users.getTotalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public Boolean existByUserId(String userId) {
+        return userRepository.existsByKeycloakId(userId)
+                || userRepository.existsById(userId);
+    }
+
+    private UserResponse mapToResponse(User user) {
         UserResponse response = new UserResponse();
-
         response.setId(user.getId());
         response.setEmail(user.getEmail());
-        response.setPassword(user.getPassword());
+        response.setKeycloakId(user.getKeycloakId());
         response.setFirstName(user.getFirstName());
         response.setLastName(user.getLastName());
         response.setCreatedAt(user.getCreatedAt());
         response.setUpdatedAt(user.getUpdatedAt());
-
         return response;
-    }
-
-    public List<UserResponse> getAllUsers(){
-
-        List<User> users = userRepository.findAll();
-        List<UserResponse> responses = new ArrayList<>();
-
-        for(User user : users){
-            UserResponse response = new UserResponse();
-
-            response.setId(user.getId());
-            response.setEmail(user.getEmail());
-            response.setPassword(user.getPassword());
-            response.setFirstName(user.getFirstName());
-            response.setLastName(user.getLastName());
-            response.setCreatedAt(user.getCreatedAt());
-            response.setUpdatedAt(user.getUpdatedAt());
-
-            responses.add(response);
-        }
-
-        return responses;
-    }
-
-    public Boolean existByUserId(String userId) {
-
-        return userRepository.existsBykeycloakId(userId);
-
     }
 }

@@ -2,8 +2,9 @@ package com.fitness.aiService.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fitness.aiService.model.Activity;
+import com.fitness.aiService.exception.GeminiApiException;
 import com.fitness.aiService.model.Recommendations;
+import com.fitness.contracts.ActivityEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,15 +22,42 @@ public class ActivityAiService {
 
     private final GeminiService geminiService;
 
-    public Recommendations generateRecommendation(Activity activity){
+    public Recommendations generateRecommendation(ActivityEvent activity) {
+        return generateRecommendation(activity, null);
+    }
+
+    public Recommendations generateRecommendation(ActivityEvent activity, String apiKey) {
+        boolean manual = apiKey != null;
         String prompt = createPromptForActivity(activity);
-        String aiResponse = geminiService.getRecommendations(prompt);
-        log.info("RESPONSE FROM AI:\n{}", aiResponse);
+        String aiResponse;
+        try {
+            aiResponse = manual
+                    ? geminiService.getRecommendations(prompt, apiKey)
+                    : geminiService.getRecommendations(prompt);
+        } catch (GeminiApiException e) {
+            if (manual) {
+                throw e;
+            }
+            log.warn("Gemini request failed for activity {}, using default recommendation: {}",
+                    activity.getId(), e.getMessage());
+            Recommendations fallback = createDefaultRecommendation(activity);
+            fallback.setError(e.getMessage());
+            return fallback;
+        } catch (RuntimeException e) {
+            if (manual) {
+                throw new GeminiApiException(502, "Gemini is currently unavailable. Please try again later.");
+            }
+            log.warn("Gemini request failed for activity {}, using default recommendation: {}",
+                    activity.getId(), e.getMessage());
+            Recommendations fallback = createDefaultRecommendation(activity);
+            fallback.setError("Gemini request failed");
+            return fallback;
+        }
         return processAiResponse(activity, aiResponse);
     }
 
-    private Recommendations processAiResponse(Activity activity, String aiResponse) {
-        try{
+    private Recommendations processAiResponse(ActivityEvent activity, String aiResponse) {
+        try {
             ObjectMapper mapper = new ObjectMapper();
             JsonNode rootNode = mapper.readTree(aiResponse);
             JsonNode textNode = rootNode
@@ -43,7 +71,7 @@ public class ActivityAiService {
             String jsonContent = extractJson(textNode.asText());
 
             JsonNode analysisJson = mapper.readTree(jsonContent);
-            JsonNode  analysisNode = analysisJson.path("analysis");
+            JsonNode analysisNode = analysisJson.path("analysis");
             StringBuilder fullAnalysis = new StringBuilder();
 
             addAnalysisSection(fullAnalysis, analysisNode, "overall", "Overall: ");
@@ -63,26 +91,30 @@ public class ActivityAiService {
                     .improvements(improvements)
                     .suggestions(suggestions)
                     .safety(safety)
+                    .rawResponse(aiResponse)
                     .createdAt(LocalDateTime.now())
                     .build();
 
-        }catch (Exception e){
-            e.printStackTrace();
-            return createDefaultRecommendation(activity);
+        } catch (Exception e) {
+            log.error("Failed to process AI response, using default recommendation", e);
+            Recommendations fallback = createDefaultRecommendation(activity);
+            fallback.setRawResponse(aiResponse);
+            fallback.setError("Failed to parse AI response");
+            return fallback;
         }
     }
 
-    private Recommendations createDefaultRecommendation(Activity activity) {
+    private Recommendations createDefaultRecommendation(ActivityEvent activity) {
         return Recommendations.builder()
                 .activityId(activity.getId())
                 .userId(activity.getUserId())
                 .type(activity.getType().toString())
                 .recommendation("Unable to generate detailed analysis")
-                .improvements(Collections.singletonList("Continue with you current routine."))
+                .improvements(Collections.singletonList("Continue with your current routine."))
                 .suggestions(Collections.singletonList("Consider consulting a fitness coach."))
                 .safety(Arrays.asList(
-                        "Always warm-up before you workout",
-                        "Stay Hydrated",
+                        "Always warm up before your workout",
+                        "Stay hydrated",
                         "Listen to your body."
                 ))
                 .createdAt(LocalDateTime.now())
@@ -91,7 +123,7 @@ public class ActivityAiService {
 
     private List<String> extractSafetyInstructions(JsonNode safetyNode) {
         List<String> instructions = new ArrayList<>();
-        if(safetyNode.isArray()){
+        if (safetyNode.isArray()) {
             safetyNode.forEach(item -> instructions.add(item.asText()));
         }
         return instructions.isEmpty() ?
@@ -102,11 +134,11 @@ public class ActivityAiService {
 
     private List<String> extractSuggestions(JsonNode suggestionsNode) {
         List<String> suggestions = new ArrayList<>();
-        if(suggestionsNode.isArray()){
+        if (suggestionsNode.isArray()) {
             suggestionsNode.forEach(suggestion -> {
                 String workout = suggestion.path("workout").asText();
                 String description = suggestion.path("description").asText();
-                suggestions.add(String.format("%S: %S", workout, description));
+                suggestions.add(String.format("%s: %s", workout, description));
             });
         }
         return suggestions.isEmpty() ?
@@ -117,11 +149,11 @@ public class ActivityAiService {
 
     private List<String> extractImprovements(JsonNode improvementsNode) {
         List<String> improvements = new ArrayList<>();
-        if(improvementsNode.isArray()){
+        if (improvementsNode.isArray()) {
             improvementsNode.forEach(improvement -> {
                 String area = improvement.path("area").asText();
                 String details = improvement.path("recommendation").asText();
-                improvements.add(String.format("%S: %S", area, details));
+                improvements.add(String.format("%s: %s", area, details));
             });
         }
         return improvements.isEmpty() ?
@@ -130,7 +162,7 @@ public class ActivityAiService {
     }
 
     private void addAnalysisSection(StringBuilder fullAnalysis, JsonNode analysisNode, String key, String prefix) {
-        if (!analysisNode.path(key).isMissingNode()){
+        if (!analysisNode.path(key).isMissingNode()) {
             fullAnalysis.append(prefix)
                     .append(analysisNode.path(key).asText())
                     .append("\n\n");
@@ -156,7 +188,7 @@ public class ActivityAiService {
         return stripped.trim();
     }
 
-    private String createPromptForActivity(Activity activity) {
+    private String createPromptForActivity(ActivityEvent activity) {
         return String.format("""
         Analyze this fitness activity and provide detailed recommendations in the following EXACT JSON format:
         {

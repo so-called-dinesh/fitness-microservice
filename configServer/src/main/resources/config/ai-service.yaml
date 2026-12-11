@@ -1,18 +1,17 @@
 spring:
-  data:
-    mongodb:
-      uri: mongodb://localhost:27017/microFitness/aiRecommendationFitness
-      database: aiRecommendationFitness
+  mongodb:
+    uri: mongodb://${MONGODB_HOST:localhost}:27017/aiRecommendationFitness
+    database: aiRecommendationFitness
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_HOST:localhost}:9092
     consumer:
       group-id: activity-processor-group
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.use.type.headers: false
-        spring.json.value.default.type: com.fitness.aiService.model.Activity
-        spring.json.trusted.packages: "*"
+        spring.json.value.default.type: com.fitness.contracts.ActivityEvent
+        spring.json.trusted.packages: "com.fitness.*"
 kafka:
   topic:
     name: activity-events
@@ -20,17 +19,39 @@ kafka:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: http://${EUREKA_HOST:localhost}:8761/eureka/
     register-with-eureka: true
     fetch-registry: true
   instance:
     prefer-ip-address: true
-    hostname: 127.0.0.1
+    hostname: ${EUREKA_HOST:localhost}
 
 gemini:
   api:
-    url: ${GEMINI_URL}
-    key: ${GEMINI_KEY}
+    url: ${GEMINI_URL:}
+    key: ${GEMINI_KEY:}
 
 server:
   port: 8083
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: 0.0.1-SNAPSHOT

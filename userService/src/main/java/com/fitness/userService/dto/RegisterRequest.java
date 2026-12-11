@@ -14,7 +14,7 @@ public class RegisterRequest {
     private String email;
     private String keycloakId;
     @NotBlank(message = "password is required")
-    @Size(min = 6, message = "password must have atleast 6 characters")
+    @Size(min = 8, message = "password must have at least 8 characters")
     private String password;
 
     private String firstName;

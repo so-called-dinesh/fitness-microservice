@@ -1,5 +1,51 @@
 spring:
   application:
-    name: ai-Service
+    name: ai-service
   config:
-    import: optional:configserver:http://localhost:8888
+    import:
+      - optional:configserver:http://${CONFIG_SERVER_HOST:localhost}:8888
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  mongodb:
+    uri: mongodb://${MONGODB_HOST:localhost}:27017/aiRecommendationFitness
+  kafka:
+    bootstrap-servers: ${KAFKA_HOST:localhost}:9092
+    consumer:
+      group-id: activity-processor-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.fitness.contracts.ActivityEvent
+        spring.json.trusted.packages: "com.fitness.*"
+
+kafka:
+  topic:
+    name: activity-events
+
+gemini:
+  api:
+    url: ${GEMINI_URL:}
+    key: ${GEMINI_KEY:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: 0.0.1-SNAPSHOT

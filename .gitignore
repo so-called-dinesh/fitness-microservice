@@ -1,5 +1,36 @@
+# Environment / secrets
 .env
+.env.local
+.env.*.local
+
+# Build output
 target/
+**/target/
+build/
+**/${project.build.directory}/
+
+# IDE
 .idea/
 *.iml
-.env
+.vscode/
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Node / frontend
+node_modules/
+dist/
+frontend/dist/
+frontend/.vite/
+
+# Test / coverage
+coverage/
+*.hprof
