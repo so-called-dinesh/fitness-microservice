@@ -153,8 +153,6 @@ curl -X POST http://localhost:8181/realms/fitness-app/protocol/openid-connect/to
 
 Use the `access_token` as `Authorization: Bearer <token>` for all API calls.
 
-**Option B — Postman:** Import `fitness-micro.postman_collection.json`. The collection has a **Get JWT Token** request (password grant) plus collection-level OAuth2 (authorization-code-with-PKCE) config. Every service request requires a valid token.
-
 ## API Endpoints
 
 All requests go through the gateway (`http://localhost:8080`).
@@ -322,7 +320,7 @@ Using the old prefix is silently ignored in Spring Boot 4, causing the service t
 
 The `GEMINI_URL` and `GEMINI_KEY` values come from your `.env` file (copy `.env.example` if present, otherwise create the file as shown under Getting Started).
 
-| File | Key settings |
+| File | Key settings (with Docker env var resolution) |
 |---|---|
 | `user-service.yaml` | PostgreSQL (`${POSTGRES_HOST:localhost}`), JPA, Eureka, port 8081 |
 | `activity-service.yaml` | MongoDB `mongodb://mongodb:27017/ActivityDB`, Kafka, port 8082 |
